@@ -1,7 +1,7 @@
-name: Check enriched Honglou website
+name: Check deeper scene, archive and quiz modules
 on:
   push:
-    branches: [enrich-honglou-v2]
+    branches: [deepen-honglou-v3]
   workflow_dispatch:
 permissions:
   contents: read
