@@ -1,0 +1,101 @@
+name: Import Honglou website
+on:
+  push:
+    paths:
+      - '.github/workflows/import-honglou.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the existing public website
+        run: |
+          python - <<'PY'
+          import urllib.request, urllib.parse, pathlib, re, posixpath, hashlib, json
+          from html.parser import HTMLParser
+          from collections import deque
+          ORIGIN="https://honglou-explore-1911.stoutoffer4.chatgpt.site/"
+          OUT=pathlib.Path("site-import"); OUT.mkdir(exist_ok=True)
+          queue=deque([ORIGIN]); saved={}; payload={}; refs={}; seen=set()
+          class Parser(HTMLParser):
+           def __init__(self): super().__init__(); self.refs=[]
+           def handle_starttag(self,tag,attrs):
+            a=dict(attrs)
+            for key in ("src","poster"):
+             if a.get(key): self.refs.append(a[key])
+            if tag=="link" and a.get("href"): self.refs.append(a["href"])
+            if a.get("srcset"):
+             self.refs.extend(part.strip().split()[0] for part in a["srcset"].split(",") if part.strip())
+          def allowed(url):
+           u=urllib.parse.urlsplit(url)
+           return u.scheme in ("https","http") and (u.netloc==urllib.parse.urlsplit(ORIGIN).netloc or u.netloc in ("fonts.googleapis.com","fonts.gstatic.com"))
+          def filename(url,ctype):
+           u=urllib.parse.urlsplit(url)
+           if u.netloc==urllib.parse.urlsplit(ORIGIN).netloc:
+            path=urllib.parse.unquote(u.path).lstrip("/") or "index.html"
+           else:
+            suffix=pathlib.PurePosixPath(u.path).suffix or (".css" if "css" in ctype else ".bin")
+            path="assets/vendor/"+hashlib.sha256(url.encode()).hexdigest()[:20]+suffix
+           p=pathlib.PurePosixPath(path)
+           if ".." in p.parts or p.is_absolute(): raise RuntimeError("Unsafe asset path")
+           return str(p)
+          while queue:
+           url=queue.popleft().split("#")[0]
+           if url in seen: continue
+           seen.add(url)
+           if not allowed(url): continue
+           if len(saved)>180: raise RuntimeError("Asset count exceeded")
+           request=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0 HonglouSiteMigration/1.0"})
+           with urllib.request.urlopen(request,timeout=60) as response:
+            body=response.read(35*1024*1024+1); ctype=response.headers.get("Content-Type","")
+           if len(body)>35*1024*1024: raise RuntimeError("Asset too large")
+           path=filename(url,ctype)
+           if path.endswith((".js",".mjs",".css",".json")) and "text/html" in ctype: raise RuntimeError("Wrong asset response: "+path)
+           saved[url]=path; payload[url]=body
+           istext=("text/" in ctype or path.endswith((".html",".css",".js",".mjs",".json",".svg")))
+           if not istext: continue
+           text=body.decode("utf-8")
+           found=[]
+           if path.endswith(".html"):
+            parser=Parser();parser.feed(text);found.extend(parser.refs)
+           found.extend(re.findall(r"""["'\x60]([^"'\x60\s<>]+?\.(?:js|mjs|css|png|jpe?g|svg|webp|gif|woff2?|ttf|otf|json|ico|mp4)(?:\?[^"'\x60\s<>]*)?)["'\x60]""",text,re.I))
+           found.extend(re.findall(r"""url\(\s*["']?([^)"'\s]+)""",text,re.I))
+           refs[url]=[]
+           for raw in found:
+            if raw.startswith(("data:","#","blob:")) or chr(36)+"{" in raw:continue
+            target=urllib.parse.urljoin(url,raw).split("#")[0]
+            if allowed(target):
+             refs[url].append((raw,target)); queue.append(target)
+          for url,path in saved.items():
+           data=payload[url]
+           if url in refs:
+            text=data.decode("utf-8")
+            for raw,target in sorted(refs[url],key=lambda a:len(a[0]),reverse=True):
+             if target not in saved: continue
+             rel=posixpath.relpath(saved[target],posixpath.dirname(path) or ".")
+             if not rel.startswith("."):rel="./"+rel
+             text=text.replace(raw,rel)
+            data=text.encode("utf-8")
+           dest=OUT/path;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(data)
+          index=(OUT/"index.html").read_text()
+          if "红楼" not in index:raise RuntimeError("Original website content not verified")
+          (OUT/".nojekyll").write_text("")
+          print("Migrated files:",json.dumps(sorted(saved.values()),ensure_ascii=False))
+          print("Downloaded bytes:",sum(len(v)for v in payload.values()))
+          
+          PY
+      - name: Save the migrated website
+        run: |
+          cp -a site-import/. .
+          rm -rf site-import
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          if ! git diff --cached --quiet; then
+            git commit -m "Import existing Honglou website for GitHub Pages"
+            git push origin HEAD:main
+          fi
