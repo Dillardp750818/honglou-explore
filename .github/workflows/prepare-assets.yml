@@ -1,0 +1,44 @@
+name: Prepare historical and scene images
+on:
+  push:
+    paths:
+      - '.github/workflows/prepare-assets.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download original illustrations and attributed archive images
+        run: |
+          python - <<'PY'
+          import urllib.request,pathlib,time
+          root=pathlib.Path(".")
+          files=[("meeting.svg","https://honglou-explore-1911.stoutoffer4.chatgpt.site/meeting.svg"),("map.svg","https://honglou-explore-1911.stoutoffer4.chatgpt.site/map.svg"),("desk.svg","https://honglou-explore-1911.stoutoffer4.chatgpt.site/desk.svg")]
+          for item in [(4238,11120),(4227,11109),(4240,11122),(4241,11123),(4242,11124),(4243,11125)]:
+           files.append(("assets/archive-"+str(item[0])+".jpg","https://da.gd.gov.cn/portal_home/file/getById?fileId="+str(item[1])))
+          for name,url in files:
+           for attempt in range(3):
+            try:
+             with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0"}),timeout=45) as r: body=r.read()
+             if name.endswith(".svg"): assert b"<svg" in body,"Invalid SVG"
+             else: assert body.startswith((b"\xff\xd8",b"\x89PNG")),"Invalid archive image"
+             target=root/name;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(body)
+             print(name,len(body));break
+            except Exception:
+             if attempt==2:raise
+             time.sleep(2)
+          
+          PY
+      - name: Save assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add meeting.svg map.svg desk.svg assets/
+          if ! git diff --cached --quiet; then
+            git commit -m "Restore scene illustrations and add six sourced historical images"
+            git push origin HEAD:main
+          fi
