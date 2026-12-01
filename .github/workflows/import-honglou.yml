@@ -60,17 +60,20 @@ jobs:
            istext=("text/" in ctype or path.endswith((".html",".css",".js",".mjs",".json",".svg")))
            if not istext: continue
            text=body.decode("utf-8")
+           if path.endswith(".html"):
+            text=re.sub(r"<script\b[^>]*>[\s\S]*?</script>",lambda m:"" if "/cdn-cgi/" in m.group(0) else m.group(0),text,flags=re.I)
+            payload[url]=text.encode("utf-8")
            found=[]
            if path.endswith(".html"):
             parser=Parser();parser.feed(text);found.extend(parser.refs)
            found.extend(re.findall(r"""["'\x60]([^"'\x60\s<>]+?\.(?:js|mjs|css|png|jpe?g|svg|webp|gif|woff2?|ttf|otf|json|ico|mp4)(?:\?[^"'\x60\s<>]*)?)["'\x60]""",text,re.I))
-           found.extend(re.findall(r"""url\(\s*["']?([^)"'\s]+)""",text,re.I))
+           if path.endswith(".css"): found.extend(re.findall(r"""url\(\s*["']?([^)"'\s]+)""",text,re.I))
            refs[url]=[]
            for raw in found:
             if raw.startswith(("data:","#","blob:")) or chr(36)+"{" in raw:continue
             if "/" not in raw and (raw.startswith(".") or not raw.isascii()):continue
             target=urllib.parse.urljoin(url,raw).split("#")[0]
-            if allowed(target):
+            if allowed(target) and "/cdn-cgi/" not in target:
              refs[url].append((raw,target)); queue.append(target)
           for url,path in saved.items():
            data=payload[url]
