@@ -1,0 +1,65 @@
+name: Build results-first practice presentation
+on:
+  push:
+    paths:
+      - '.github/workflows/build-practice-ppt.yml'
+      - '.github/scripts/capture_practice_site.cjs'
+      - '.github/scripts/revise_practice_ppt.py'
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install presentation and rendering tools
+        run: |
+          python -m pip install --quiet python-pptx pillow
+          npm install --no-save playwright
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk libreoffice-impress poppler-utils ffmpeg >/dev/null
+      - name: Capture actual website and demo video
+        run: node .github/scripts/capture_practice_site.cjs
+      - name: Revise presentation and preserve research slides
+        run: python .github/scripts/revise_practice_ppt.py
+      - name: Render and verify PDF
+        run: |
+          libreoffice -env:UserInstallation=file:///tmp/lo-practice-review --headless --convert-to pdf --outdir presentation-review presentation-review/honglou-results-first-30.pptx
+          pdfinfo presentation-review/honglou-results-first-30.pdf
+          mkdir -p /tmp/practice-preview
+          pdftoppm -f 1 -l 8 -scale-to 1400 -jpeg -jpegopt quality=88 presentation-review/honglou-results-first-30.pdf /tmp/practice-preview/slide >/dev/null 2>&1
+          python - <<'PY'
+          from PIL import Image,ImageOps,ImageDraw
+          from pathlib import Path
+          files=sorted(Path('/tmp/practice-preview').glob('*.jpg'))
+          assert len(files)==8,len(files)
+          canvas=Image.new('RGB',(1440,4*440),(240,235,227))
+          for i,f in enumerate(files):
+           im=Image.open(f).convert('RGB');im.thumbnail((700,404))
+           x=10+(i%2)*720;y=10+(i//2)*440
+           canvas.paste(im,(x,y))
+           ImageDraw.Draw(canvas).text((x+5,y+408),str(i+1),fill=(100,40,35))
+          canvas.save('presentation-review/front-preview.jpg',quality=92)
+          print('PREVIEW_OK',canvas.size)
+          PY
+      - name: Save downloadable files on the review branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add presentation-review/honglou-results-first-30.pptx presentation-review/honglou-results-first-30.pdf presentation-review/honglou-demo.mp4 presentation-review/front-preview.jpg presentation-review/README.md presentation-review/revision-map.json presentation-review/browser-check.json
+          git commit -m "Add 30-page results-first practice PPT, PDF and demo"
+          git push origin HEAD:review-practice-ppt-20261210
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: honglou-results-first-30
+          retention-days: 14
+          path: |
+            presentation-review/honglou-results-first-30.pptx
+            presentation-review/honglou-results-first-30.pdf
+            presentation-review/honglou-demo.mp4
+            presentation-review/front-preview.jpg
+            presentation-review/README.md
+            presentation-review/revision-map.json
+            presentation-review/browser-check.json
