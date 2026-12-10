@@ -1,0 +1,18 @@
+{
+  "url": "https://dillardp750818.github.io/honglou-explore/?v=2",
+  "routes": [
+    "home",
+    "explore",
+    "explore/building",
+    "timeline",
+    "archives",
+    "ask",
+    "challenge",
+    "record"
+  ],
+  "questionCount": 20,
+  "quizPerRound": 6,
+  "cardExport": true,
+  "errors": [],
+  "demo": "honglou-demo.mp4"
+}
