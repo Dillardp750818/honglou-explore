@@ -109,7 +109,7 @@ note(archives,'本页补充前版PPT未充分呈现的当前成果。网页默�
 demo=newslide('成果演示 / 真实网页操作','让成果自己说话：操作演示','从一个场景进入知识，再通过作答、回看和记录延续学习。')
 movie=OUT/'honglou-demo.mp4'
 if movie.exists():
- demo.shapes.add_movie(str(movie),X(2.3),Y(2.46),X(8.72),Y(4.30),poster_frame_image=str(OUT/'screens'/'home.png'),mime_type='video/mp4')
+ demo.shapes.add_movie(str(movie),X(3.0),Y(2.42),X(7.34),Y(4.13),poster_frame_image=str(OUT/'screens'/'home.png'),mime_type='video/mp4')
 else:
  box(demo,1.0,2.5,11.3,3.8,'E9DFD0');text(demo,'在此插入操作演示视频',2.0,4.05,9.3,.6,29,RED,True,align=PP_ALIGN.CENTER)
 web_button(demo,9.64,6.68,3.0)
@@ -148,9 +148,9 @@ note(future,'这些是后续计划。当前没有问卷或访谈统计，不编�
 # Reorder: 8 pages of outcomes, followed by original fieldwork, then design and reflection.
 ordered=[old[0],overview,old[17],old[19],old[20],old[21],archives,demo]+old[1:17]+[old[18],logic,iteration,old[22],future,old[23]]
 assert len(ordered)==30 and len(set(id(s) for s in ordered))==30
-sldids=list(prs.slides._sldIdLst);idmap={s.slide_id:e for s,e in zip(prs.slides,sldids)}
+sldids=list(prs.slides._sldIdLst);idmap={id(s):e for s,e in zip(prs.slides,sldids)}
 for e in list(prs.slides._sldIdLst):prs.slides._sldIdLst.remove(e)
-for s in ordered:prs.slides._sldIdLst.append(idmap[s.slide_id])
+for s in ordered:prs.slides._sldIdLst.append(idmap[id(s)])
 newset={id(s) for s in (overview,archives,demo,logic,iteration,future)}
 for num,s in enumerate(prs.slides,1):
  for sh in s.shapes:
