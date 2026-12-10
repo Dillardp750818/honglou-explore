@@ -34,7 +34,7 @@ def picture(s,path,x,y,w,h):
  scale=min(X(w)/iw,Y(h)/ih);ww=int(iw*scale);hh=int(ih*scale)
  return s.shapes.add_picture(str(p),X(x)+(X(w)-ww)//2,Y(y)+(Y(h)-hh)//2,width=ww,height=hh)
 def newslide(label,title,subtitle):
- s=prs.slides.add_slide(prs.slide_layouts[6]);s.background.fill.solid();s.background.fill.fore_color.rgb=RGBColor.from_string(CREAM)
+ s=prs.slides.add_slide(min(prs.slide_layouts,key=lambda layout:len(layout.placeholders)));s.background.fill.solid();s.background.fill.fore_color.rgb=RGBColor.from_string(CREAM)
  text(s,label,.55,.30,11.8,.3,11,RED,True)
  text(s,title,.55,.80,12.1,.63,30,RED,True,'Noto Serif CJK SC')
  box(s,.55,1.55,12.2,.016,LINE)
