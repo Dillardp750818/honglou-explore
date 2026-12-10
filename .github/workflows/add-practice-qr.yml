@@ -1,0 +1,63 @@
+name: Add scannable QR to practice presentation
+on:
+  push:
+    paths:
+      - '.github/workflows/add-practice-qr.yml'
+      - '.github/scripts/add_practice_qr.py'
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install QR and rendering tools
+        run: |
+          python -m pip install --quiet python-pptx pillow qrcode zxing-cpp numpy
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk libreoffice-impress poppler-utils >/dev/null
+      - name: Add and decode QR
+        run: python .github/scripts/add_practice_qr.py
+      - name: Render PDF and verify the QR after rendering
+        run: |
+          rm presentation-review/honglou-results-first-30.pdf
+          libreoffice -env:UserInstallation=file:///tmp/lo-practice-qr --headless --convert-to pdf --outdir presentation-review presentation-review/honglou-results-first-30.pptx
+          pdfinfo presentation-review/honglou-results-first-30.pdf
+          mkdir -p /tmp/practice-qrcheck /tmp/practice-preview
+          pdftoppm -f 8 -l 8 -r 150 -png presentation-review/honglou-results-first-30.pdf /tmp/practice-qrcheck/slide >/dev/null 2>&1
+          pdftoppm -f 1 -l 8 -scale-to 1400 -jpeg -jpegopt quality=88 presentation-review/honglou-results-first-30.pdf /tmp/practice-preview/slide >/dev/null 2>&1
+          python - <<'PY'
+          from PIL import Image,ImageDraw
+          from pathlib import Path
+          import zxingcpp,json,numpy as np
+          image=Image.open(next(Path('/tmp/practice-qrcheck').glob('*.png')))
+          codes=zxingcpp.read_barcodes(np.asarray(image))
+          url='https://dillardp750818.github.io/honglou-explore/?v=2'
+          assert any(c.text==url for c in codes),[(c.text,c.format) for c in codes]
+          print('QR_PDF_DECODE_OK',url)
+          report_path=Path('presentation-review/qr-check.json');r=json.loads(report_path.read_text());r['pdfQrDecoded']=True;report_path.write_text(json.dumps(r,ensure_ascii=False,indent=2))
+          files=sorted(Path('/tmp/practice-preview').glob('*.jpg'));assert len(files)==8
+          canvas=Image.new('RGB',(1440,1760),(240,235,227))
+          for i,f in enumerate(files):
+           im=Image.open(f).convert('RGB');im.thumbnail((700,404));x=10+(i%2)*720;y=10+(i//2)*440
+           canvas.paste(im,(x,y));ImageDraw.Draw(canvas).text((x+5,y+408),str(i+1),fill=(100,40,35))
+          canvas.save('presentation-review/front-preview.jpg',quality=92)
+          PY
+      - name: Save updated presentation
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add presentation-review/honglou-results-first-30.pptx presentation-review/honglou-results-first-30.pdf presentation-review/front-preview.jpg presentation-review/honglou-qr.png presentation-review/honglou-qr.svg presentation-review/qr-check.json presentation-review/README.md
+          git commit -m "Add large verified QR and clickable website link on slide 8"
+          git push origin HEAD:review-practice-ppt-20261210
+      - uses: actions/upload-artifact@v4
+        with:
+          name: honglou-ppt-with-qr
+          retention-days: 14
+          path: |
+            presentation-review/honglou-results-first-30.pptx
+            presentation-review/honglou-results-first-30.pdf
+            presentation-review/honglou-qr.png
+            presentation-review/honglou-qr.svg
+            presentation-review/qr-check.json
