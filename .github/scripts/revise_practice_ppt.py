@@ -24,7 +24,7 @@ def text(s,value,x,y,w,h,size=18,color=DARK,bold=False,font='Noto Sans CJK SC',a
  sh=s.shapes.add_textbox(X(x),Y(y),X(w),Y(h));tf=sh.text_frame;tf.clear();tf.word_wrap=True
  tf.margin_left=tf.margin_right=0;tf.margin_top=tf.margin_bottom=0
  for i,line in enumerate(value.split('\n')):
-  p=tf.paragraphs[0] if i==0 else tf.add_paragraph();p.text=line;p.font.name=font;p.font.size=Pt(size);p.font.bold=bold;p.font.color.rgb=RGBColor.from_string(color);p.space_after=Pt(7)
+  p=tf.paragraphs[0] if i==0 else tf.add_paragraph();p.text=line;p.font.name=font;p.font.size=Pt(size*(float(SW)/float(Inches(13.333))));p.font.bold=bold;p.font.color.rgb=RGBColor.from_string(color);p.space_after=Pt(7)
   if align is not None:p.alignment=align
  return sh
 def picture(s,path,x,y,w,h):
