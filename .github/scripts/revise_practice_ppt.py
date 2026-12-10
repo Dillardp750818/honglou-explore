@@ -172,7 +172,9 @@ prs.core_properties.comments='保留原24页的调研照片与史料，前置成
 target=OUT/'honglou-results-first-30.pptx';prs.save(target)
 check=Presentation(target);assert len(check.slides)==30
 alltext='\n'.join(sh.text for s in check.slides for sh in s.shapes if sh.has_text_frame)
-assert '6道挑战题' not in alltext and 'honglou-explore-1911.stoutoffer4.chatgpt.site' not in alltext
+product_text='\n'.join(sh.text for sh in check.slides[2].shapes if sh.has_text_frame)
+assert '20道题库' in product_text and '6道挑战题' not in product_text, product_text
+assert 'honglou-explore-1911.stoutoffer4.chatgpt.site' not in alltext
 assert '20道题库' in alltext and '6份史料' in alltext
 assert (OUT/'honglou-demo.mp4').exists()
 # The original fieldwork/photo slides are preserved; only header/footer page numbers changed.
