@@ -81,7 +81,7 @@ replace_text(old[22],'热点、作答、检索、下载流程','热点、史料�
 replace_text(old[22],'手机主要页面与本机记录保存','桌面页面、卡片导出与本机记录保存')
 refresh_pictures(old[17],['home.png'])
 refresh_pictures(old[20],['scene.png','ask.png'])
-refresh_pictures(old[21],['quiz.png','results.png','record.png'])
+refresh_pictures(old[21],['results.png','record.png','learning-card.png'])
 for s in old:
  for sh in list(s.shapes):
   if not sh.has_text_frame:continue
